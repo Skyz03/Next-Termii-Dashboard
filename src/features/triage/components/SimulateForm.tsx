@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { LANGUAGES, SMS_MAX_CHARS } from "@/core/lib/domain";
-import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/core/ui/card";
 import { Label } from "@/core/ui/label";
 import { Textarea } from "@/core/ui/textarea";
+import { TriageTags } from "@/features/requests/components/TriageTags";
 
 import { type SimulateState, submitSimulatedSms } from "../actions";
 
@@ -122,13 +122,7 @@ function TriageResultView({ request: r }: { request: Extract<SimulateState, { st
   const reply = r.draft_reply ?? "";
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex flex-wrap gap-1.5">
-        <Badge variant="secondary">{r.category}</Badge>
-        <Badge variant={r.urgency === "high" ? "destructive" : "outline"}>{r.urgency} urgency</Badge>
-        <Badge variant="outline">{LANGUAGES[r.language as keyof typeof LANGUAGES] ?? r.language}</Badge>
-        <Badge variant="outline">{Math.round((r.confidence ?? 0) * 100)}% confident</Badge>
-        {r.needs_review && <Badge className="bg-amber-500 text-white">Needs review</Badge>}
-      </div>
+      <TriageTags {...r} />
       <div>
         <p className="text-xs font-medium text-muted-foreground uppercase">Summary (English)</p>
         <p>{r.summary_en}</p>

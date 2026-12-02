@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createServerSupabase } from "@/core/lib/supabase/server";
-import type { Request } from "@/core/lib/supabase/types";
+import type { Farmer, Request } from "@/core/lib/supabase/types";
 import { runTriage } from "@/features/triage/triage";
 
 export class FarmerNotFoundError extends Error {
@@ -11,42 +11,24 @@ export class FarmerNotFoundError extends Error {
   }
 }
 
+type Db = ReturnType<typeof createServerSupabase>;
 type InboundSms = { text: string } & ({ farmerId: string } | { phone: string });
+type IngestResult = { request: Request; triageError?: string };
 
 const normalisePhone = (p: string) => p.replace(/[^\d+]/g, "");
 
-/**
- * The single inbound pipeline used by both the Simulate page and /api/inbound:
- *   1. insert as `new`        → Realtime INSERT (card appears on the After screen)
- *   2. run AI triage           (drafts only, never sends)
- *   3. update as `ai_drafted` → Realtime UPDATE (card fills in with tags and draft)
- * If triage fails the request stays `new` so an officer can still handle it.
- */
-export async function ingestInboundSms(sms: InboundSms): Promise<{ request: Request; triageError?: string }> {
-  const db = createServerSupabase();
+async function regionName(db: Db, regionId: string) {
+  const { data, error } = await db.from("regions").select("name").eq("id", regionId).single();
+  if (error) throw new Error(`regions: ${error.message}`);
+  return data.name;
+}
 
-  const farmers = await db.from("farmers").select("*");
-  if (farmers.error) throw new Error(`farmers: ${farmers.error.message}`);
-  const farmer =
-    "farmerId" in sms
-      ? farmers.data.find((f) => f.id === sms.farmerId)
-      : farmers.data.find((f) => normalisePhone(f.phone) === normalisePhone(sms.phone));
-  if (!farmer) throw new FarmerNotFoundError("farmerId" in sms ? `id ${sms.farmerId}` : `phone ${sms.phone}`);
-
-  const region = await db.from("regions").select("name").eq("id", farmer.region_id).single();
-  if (region.error) throw new Error(`regions: ${region.error.message}`);
-
-  const inserted = await db
-    .from("requests")
-    .insert({ farmer_id: farmer.id, region_id: farmer.region_id, raw_text: sms.text })
-    .select()
-    .single();
-  if (inserted.error) throw new Error(`insert request: ${inserted.error.message}`);
-
+/** Runs AI triage on a stored request and writes the result back as `ai_drafted`. */
+async function triageStored(db: Db, request: Request, farmer: Farmer): Promise<IngestResult> {
   try {
-    const t = await runTriage(sms.text, {
+    const t = await runTriage(request.raw_text, {
       name: farmer.name,
-      region: region.data.name,
+      region: await regionName(db, farmer.region_id),
       language: farmer.language,
     });
     const updated = await db
@@ -61,14 +43,52 @@ export async function ingestInboundSms(sms: InboundSms): Promise<{ request: Requ
         needs_review: t.needs_review,
         status: "ai_drafted",
       })
-      .eq("id", inserted.data.id)
+      .eq("id", request.id)
       .select()
       .single();
     if (updated.error) throw new Error(`update request: ${updated.error.message}`);
     return { request: updated.data };
   } catch (err) {
     const triageError = err instanceof Error ? err.message : String(err);
-    console.error("[triage] failed, request left as 'new'", { id: inserted.data.id, triageError });
-    return { request: inserted.data, triageError };
+    console.error("[triage] failed, request left as 'new'", { id: request.id, triageError });
+    return { request, triageError };
   }
+}
+
+/**
+ * The single inbound pipeline used by both the Simulate page and /api/inbound:
+ *   1. insert as `new`        → Realtime INSERT (card appears on the After screen)
+ *   2. run AI triage           (drafts only, never sends)
+ *   3. update as `ai_drafted` → Realtime UPDATE (card fills in with tags and draft)
+ * If triage fails the request stays `new` so an officer can still handle it.
+ */
+export async function ingestInboundSms(sms: InboundSms): Promise<IngestResult> {
+  const db = createServerSupabase();
+
+  const farmers = await db.from("farmers").select("*");
+  if (farmers.error) throw new Error(`farmers: ${farmers.error.message}`);
+  const farmer =
+    "farmerId" in sms
+      ? farmers.data.find((f) => f.id === sms.farmerId)
+      : farmers.data.find((f) => normalisePhone(f.phone) === normalisePhone(sms.phone));
+  if (!farmer) throw new FarmerNotFoundError("farmerId" in sms ? `id ${sms.farmerId}` : `phone ${sms.phone}`);
+
+  const inserted = await db
+    .from("requests")
+    .insert({ farmer_id: farmer.id, region_id: farmer.region_id, raw_text: sms.text })
+    .select()
+    .single();
+  if (inserted.error) throw new Error(`insert request: ${inserted.error.message}`);
+
+  return triageStored(db, inserted.data, farmer);
+}
+
+/** Re-runs triage for a request that is still `new` (seeded, or triage failed earlier). */
+export async function retriageStoredRequest(requestId: string): Promise<IngestResult> {
+  const db = createServerSupabase();
+  const request = await db.from("requests").select("*").eq("id", requestId).single();
+  if (request.error) throw new Error(`request: ${request.error.message}`);
+  const farmer = await db.from("farmers").select("*").eq("id", request.data.farmer_id).single();
+  if (farmer.error) throw new Error(`farmer: ${farmer.error.message}`);
+  return triageStored(db, request.data, farmer.data);
 }
