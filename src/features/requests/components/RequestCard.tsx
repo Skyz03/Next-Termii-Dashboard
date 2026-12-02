@@ -1,10 +1,11 @@
 "use client";
 
-import { SparklesIcon } from "lucide-react";
+import { LoaderCircleIcon, SparklesIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { SMS_MAX_CHARS } from "@/core/lib/domain";
 import { cn } from "@/core/lib/utils";
+import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
 import { Card, CardContent } from "@/core/ui/card";
 import { Textarea } from "@/core/ui/textarea";
@@ -14,7 +15,10 @@ import { formatDuration, type QueueItem } from "../queue";
 import { ApproveButton } from "./ApproveButton";
 import { TriageTags, URGENCY_STYLES } from "./TriageTags";
 
-export function RequestCard({ item, now }: { item: QueueItem; now: number }) {
+/** A request this young that is still `new` is assumed to be mid-triage (the inbound pipeline is running). */
+const TRIAGE_GRACE_MS = 60_000;
+
+export function RequestCard({ item, now, isNew = false }: { item: QueueItem; now: number; isNew?: boolean }) {
   const [reply, setReply] = useState(item.draft_reply ?? "");
   const [edited, setEdited] = useState(false);
 
@@ -26,6 +30,7 @@ export function RequestCard({ item, now }: { item: QueueItem; now: number }) {
   }
 
   const triaged = item.status === "ai_drafted";
+  const triaging = !triaged && isNew && now - Date.parse(item.created_at) < TRIAGE_GRACE_MS;
   const over = reply.length > SMS_MAX_CHARS;
 
   return (
@@ -34,12 +39,16 @@ export function RequestCard({ item, now }: { item: QueueItem; now: number }) {
         "border-l-4",
         item.urgency ? URGENCY_STYLES[item.urgency].border : "border-l-sky-400",
         item.needs_review && "ring-1 ring-amber-400",
+        isNew && "animate-in fade-in slide-in-from-top-2 duration-500 ring-2 ring-sky-400",
       )}
     >
       <CardContent className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-medium">{item.farmer.name}</p>
+            <p className="flex items-center gap-2 font-medium">
+              {item.farmer.name}
+              {isNew && <Badge className="bg-sky-500 text-white">New</Badge>}
+            </p>
             <p className="font-mono text-xs text-muted-foreground">{item.farmer.phone}</p>
           </div>
           <p className="shrink-0 text-xs text-muted-foreground" suppressHydrationWarning>
@@ -76,6 +85,11 @@ export function RequestCard({ item, now }: { item: QueueItem; now: number }) {
             </div>
             <ApproveButton requestId={item.id} reply={reply} />
           </>
+        ) : triaging ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircleIcon className="size-4 animate-spin" />
+            AI is tagging, translating and drafting a reply…
+          </p>
         ) : (
           <UntriagedActions requestId={item.id} />
         )}

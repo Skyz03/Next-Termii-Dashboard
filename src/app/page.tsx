@@ -1,23 +1,25 @@
-import Link from "next/link";
+import { BeforeAfterToggle } from "@/core/ui/before-after-toggle";
+import { NextSteps } from "@/core/ui/next-steps";
 
-import { Button } from "@/core/ui/button";
-
-// Placeholder landing. The full Before / After toggle lands in Phase 4.
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6 text-center">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Termi Officer Dashboard</h1>
-        <p className="max-w-md text-muted-foreground">
-          Farmer support requests, triaged by AI and approved by regional officers.
-        </p>
-      </div>
-      <div className="flex gap-3">
-        <Button variant="outline" render={<Link href="/before" />}>
-          Before
-        </Button>
-        <Button render={<Link href="/after" />}>After</Button>
-      </div>
+    <main className="mx-auto grid max-w-6xl gap-8 p-4 sm:p-6 lg:grid-cols-[1fr_360px] lg:py-12">
+      <section className="space-y-6">
+        <div className="space-y-3">
+          <p className="text-sm font-medium text-sky-700 dark:text-sky-400">Termi · farmer support</p>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Farmers need help in season. Officers are overloaded.
+          </h1>
+          <p className="max-w-2xl text-muted-foreground">
+            Seasonal SMS campaigns reach thousands of farmers, and they text back about pests, seed and advice in
+            Swahili, Hausa, French and English. Each request has to reach the right regional officer, fast.
+          </p>
+        </div>
+        <BeforeAfterToggle />
+      </section>
+      <aside>
+        <NextSteps />
+      </aside>
     </main>
   );
 }

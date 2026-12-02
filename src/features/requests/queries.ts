@@ -11,9 +11,20 @@ export async function getRegions(): Promise<Region[]> {
   return data;
 }
 
+/** Light projection of every request, for the programme-wide map and season chart. */
+export async function getProgrammeRequests() {
+  const { data, error } = await createServerSupabase()
+    .from("requests")
+    .select("region_id, status, urgency, category, created_at");
+  if (error) throw new Error(`requests: ${error.message}`);
+  return data;
+}
+
 export type RegionDashboard = {
   officer: Officer | null;
   queue: QueueItem[];
+  /** Region farmers by id, so the client can label rows that arrive over Realtime. */
+  farmers: Record<string, QueueItem["farmer"]>;
   /** Every request in the region (open and resolved), for stats and charts. */
   all: Request[];
 };
@@ -35,5 +46,10 @@ export async function getRegionDashboard(regionId: string): Promise<RegionDashbo
     .sort(compareQueue)
     .map((r) => ({ ...r, farmer: farmerById.get(r.farmer_id) ?? { name: "Unknown farmer", phone: "" } }));
 
-  return { officer: officer.data, queue, all: requests.data };
+  return {
+    officer: officer.data,
+    queue,
+    farmers: Object.fromEntries(farmers.data.map(({ id, name, phone }) => [id, { name, phone }])),
+    all: requests.data,
+  };
 }
