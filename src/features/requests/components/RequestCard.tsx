@@ -83,7 +83,7 @@ export function RequestCard({ item, now, isNew = false }: { item: QueueItem; now
                 {reply.length}/{SMS_MAX_CHARS}
               </p>
             </div>
-            <ApproveButton requestId={item.id} reply={reply} />
+            <ApproveButton requestId={item.id} reply={reply} phone={item.farmer.phone} />
           </>
         ) : triaging ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -24,6 +24,40 @@ export async function getDeliveryTotals(): Promise<DeliveryTotals> {
   );
 }
 
+export type CampaignRow = {
+  id: string;
+  sentAt: string;
+  region: string;
+  body: string;
+  sent: number;
+  delivered: number;
+  failed: number;
+};
+
+export async function getCampaigns(): Promise<CampaignRow[]> {
+  const db = createServerSupabase();
+  const [campaigns, regions] = await Promise.all([
+    db
+      .from("campaign_messages")
+      .select("id, region_id, body, sent_count, delivered_count, failed_count, sent_at"),
+    db.from("regions").select("id, name"),
+  ]);
+  if (campaigns.error) throw new Error(`campaign_messages: ${campaigns.error.message}`);
+  if (regions.error) throw new Error(`regions: ${regions.error.message}`);
+
+  const regionById = new Map(regions.data.map((r) => [r.id, r.name]));
+  // No ORDER BY: the legacy report lists campaigns in storage order.
+  return campaigns.data.map((c) => ({
+    id: c.id,
+    sentAt: c.sent_at,
+    region: regionById.get(c.region_id) ?? "unknown",
+    body: c.body,
+    sent: c.sent_count,
+    delivered: c.delivered_count,
+    failed: c.failed_count,
+  }));
+}
+
 /** Replies exactly as the old system stored them: a phone number and raw text. Nothing else. */
 export async function getRawReplies(): Promise<RawReply[]> {
   const db = createServerSupabase();

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 import { DemoNav } from "@/core/ui/demo-nav";
@@ -29,6 +30,7 @@ export default function RootLayout({
       <body className="antialiased">
         <DemoNav />
         {children}
+        <Toaster position="bottom-right" richColors />
       </body>
     </html>
   );

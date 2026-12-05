@@ -78,7 +78,7 @@ export function BeforeAfterToggle() {
             </li>
           ))}
         </ul>
-        <Button className="mt-4" variant={view === "before" ? "outline" : "default"} render={<Link href={v.href} />}>
+        <Button className="mt-4" variant={view === "before" ? "outline" : "default"} nativeButton={false} render={<Link href={v.href} />}>
           {v.cta}
         </Button>
       </div>

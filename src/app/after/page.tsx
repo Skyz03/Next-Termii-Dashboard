@@ -10,7 +10,9 @@ import { StatCards } from "@/features/metrics/components/StatCards";
 import { demandByRegion, requestsBySeason } from "@/features/metrics/season";
 import { computeStats } from "@/features/metrics/stats";
 import { RequestQueue } from "@/features/requests/components/RequestQueue";
+import { SentReplies } from "@/features/requests/components/SentReplies";
 import { getProgrammeRequests, getRegionDashboard, getRegions } from "@/features/requests/queries";
+import { recentlySent } from "@/features/requests/queue";
 
 export const metadata: Metadata = { title: "Officer Dashboard · Termi" };
 export const dynamic = "force-dynamic";
@@ -74,6 +76,11 @@ export default async function AfterPage({ searchParams }: Props) {
           <RequestQueue items={dashboard.queue} serverNow={now} regionId={region.id} farmers={dashboard.farmers} />
         </section>
         <aside className="space-y-6">
+          <SentReplies
+            items={recentlySent(dashboard.all)}
+            farmers={dashboard.farmers}
+            officerName={dashboard.officer?.name}
+          />
           <RegionMapCard regions={demandByRegion(regions, programme)} selectedId={region.id} />
           <CategoryChart rows={requestsBySeason(programme, now)} />
           <NextSteps />

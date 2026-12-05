@@ -134,7 +134,7 @@ function TriageResultView({ request: r }: { request: Extract<SimulateState, { st
           {reply.length}/{SMS_MAX_CHARS} characters · not sent, waiting for officer approval
         </p>
       </div>
-      <Button variant="outline" render={<Link href="/after" />}>
+      <Button variant="outline" nativeButton={false} render={<Link href="/after" />}>
         Open officer dashboard
       </Button>
     </div>

@@ -18,6 +18,14 @@ export function compareQueue(a: Request, b: Request) {
   return Date.parse(a.created_at) - Date.parse(b.created_at);
 }
 
+/** Resolved requests, most recently approved first. */
+export function recentlySent<T extends Pick<Request, "status" | "approved_at">>(requests: T[], limit = 5) {
+  return requests
+    .filter((r) => (r.status === "sent" || r.status === "approved") && r.approved_at)
+    .sort((a, b) => Date.parse(b.approved_at!) - Date.parse(a.approved_at!))
+    .slice(0, limit);
+}
+
 export function formatDuration(ms: number) {
   const mins = Math.max(0, Math.round(ms / 60_000));
   if (mins < 60) return `${mins}m`;
